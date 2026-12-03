@@ -1,10 +1,10 @@
 # Changelog
 
 ## 1.3.33 — 2026-12-03
-- Settings can now prove the Gateway connection instead of asking you to trust it. **Test connection** reads Gateway with the saved address, worker id and token and says which thing happened in plain words: connected and claiming, token refused, browser workers switched off, or Gateway unreachable. A successful read adopts the worker id the token belongs to, so the two cannot disagree.
-- Every Gateway field carries its own hint: the address on this Mac is http://127.0.0.1:8787 (another Mac needs its own https address), the worker id comes from Gateway Studio KH → Providers → Workers → Pair a worker, and the token is shown once there but stays readable and copyable here.
+- Settings can now prove the Gateway connection instead of asking you to trust it. **Test connection** reads Gateway with the saved address, worker id and token and reports each outcome in its own plain words instead of one generic failure. A successful read adopts the worker id the token belongs to, so the two cannot disagree.
+- Every Gateway field carries its own hint: the address on this Mac is http://127.0.0.1:8787 (another Mac needs its own https address), the worker id comes from Gateway Studio KH → Providers → Workers → Pair a worker, and the token stays readable on the worker row there, and is readable and copyable here.
 - The panel and Settings now show three states that never read the same: **Not configured**, **Saved, not verified**, and **Verified and claiming**. A verification covers the exact address, worker id and token it was made with; editing any of them drops back to "saved".
-- The token field has Show and Copy actions, because Gateway stores only its hash and cannot show it again.
+- The token field has Show and Copy actions, matching Gateway's own worker row, which stays readable.
 - Settings is one layout across all three generator extensions: Appearance, then Gateway Studio, then Mode, with the Flow request ids last.
 
 ## 1.3.32 — 2026-11-25
