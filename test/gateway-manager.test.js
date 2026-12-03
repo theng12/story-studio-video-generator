@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeWorkerControl, observedAccount, observedQuote, workerObservation } from '../src/lib/gateway-manager.js';
+import { gatewayInventoryReport } from '../src/lib/video-models.js';
 import { flowCommand } from '../src/lib/flow-exec.js';
 import { FLOW_RPC_DEFAULTS } from '../src/lib/config.js';
 
@@ -73,4 +74,22 @@ test('Flow account/quote inspection is read-only and refuses a signed-out page',
   } finally {
     globalThis.window = saved;
   }
+});
+
+test('telemetry carries the captured video listing, and a fallback list is never sent', () => {
+  const live = { source: 'live', refreshedAt: 1_800_000_000_000,
+    models: [{ key: 'omni-4s', label: 'Omni 1.2 Flash - 4 seconds', mode: 'text', durationSec: 4 }] };
+  const report = gatewayInventoryReport(live);
+  assert.deepEqual(report, {
+    source: 'live', observedAt: new Date(1_800_000_000_000).toISOString(),
+    models: [{ id: 'omni-4s', label: 'Omni 1.2 Flash - 4 seconds', modality: 'video', mode: 'text',
+      durationsSec: [4], aspectRatios: ['16:9'] }],
+  });
+  assert.equal(gatewayInventoryReport({ ...live, source: 'fallback' }), null);
+  assert.equal(gatewayInventoryReport({ ...live, models: [] }), null);
+  assert.equal(gatewayInventoryReport({ ...live, refreshedAt: undefined }), null);
+
+  const observation = workerObservation(settings, { ...context, inventory: report });
+  assert.deepEqual(observation.telemetry.inventory, report);
+  assert.equal(Object.hasOwn(workerObservation(settings, context).telemetry, 'inventory'), false);
 });

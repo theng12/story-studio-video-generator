@@ -6,7 +6,7 @@ import {
   getGatewayToken,
 } from './lib/config.js';
 import { flowCommand } from './lib/flow-exec.js';
-import { inventoryResult, resolveVideoModel, snapshotVideoModel } from './lib/video-models.js';
+import { gatewayInventoryReport, inventoryResult, resolveVideoModel, snapshotVideoModel } from './lib/video-models.js';
 import { classifyInterruptedItem, hasActiveDuplicate, migrateStoredQueue, standaloneDownloadPath } from './lib/video-rules.js';
 import { claimMarkerIsStale, gatewayJobToItem, isGatewayJobQueued } from './lib/gateway-worker.js';
 import { claimGatewayJob, gatewayBinding, reportGatewayFailure, reportGatewayProgress, reportGatewayResult, reportGatewayTelemetry, testGateway } from './lib/gateway-client.js';
@@ -164,7 +164,7 @@ async function liveClaimMarker(leaseSeconds) {
 
 async function gatewayObservation(settings, account = null, leaseSeconds) {
   const [queue, paused, stored] = await Promise.all([getQueue(), isPaused(),
-    chrome.storage.local.get([GATEWAY_CLAIM_KEY, GATEWAY_CONTROL_KEY, NEXT_RUN_KEY, COOLDOWN_KEY])]);
+    chrome.storage.local.get([GATEWAY_CLAIM_KEY, GATEWAY_CONTROL_KEY, NEXT_RUN_KEY, COOLDOWN_KEY, FLOW_MODEL_INVENTORY_KEY])]);
   let control = stored[GATEWAY_CONTROL_KEY];
   if (control?.binding !== await gatewayBinding(settings)) control = null;
   if (control?.pacing?.minSeconds !== settings.humanDelayMinSec || control?.pacing?.maxSeconds !== settings.humanDelayMaxSec) control = control ? { ...control, revision: null } : null;
@@ -172,7 +172,8 @@ async function gatewayObservation(settings, account = null, leaseSeconds) {
   // would tell Gateway this worker is stuck when it is not.
   const marker = await liveClaimMarker(leaseSeconds);
   return workerObservation(settings, { queue, paused, control, claim: marker,
-    nextRunAt: Number(stored[NEXT_RUN_KEY]) || 0, cooldownUntil: Number(stored[COOLDOWN_KEY]) || 0 }, account);
+    nextRunAt: Number(stored[NEXT_RUN_KEY]) || 0, cooldownUntil: Number(stored[COOLDOWN_KEY]) || 0,
+    inventory: gatewayInventoryReport(stored[FLOW_MODEL_INVENTORY_KEY]) }, account);
 }
 
 async function applyBoundGatewayControl(control, requestSettings) {

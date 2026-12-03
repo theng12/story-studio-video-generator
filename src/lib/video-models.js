@@ -41,6 +41,25 @@ export function inventoryResult(entries, context = {}) {
     : { source: 'fallback', models: FALLBACK_VIDEO_MODELS };
 }
 
+// What Gateway needs to offer the models this worker can actually run. Only a real capture is
+// reported: a fallback list is a guess and would replace Gateway's catalogue with fiction.
+export function gatewayInventoryReport(stored) {
+  if (stored?.source !== 'live' || !Array.isArray(stored.models) || !stored.models.length) return null;
+  const observedAt = Number.isFinite(stored.refreshedAt) ? new Date(stored.refreshedAt).toISOString() : null;
+  if (!observedAt) return null;
+  const models = stored.models.flatMap((model) => {
+    const id = String(model?.key || '').trim();
+    const label = String(model?.label || '').trim();
+    if (!id || !label) return [];
+    return [{
+      id, label, modality: 'video', mode: model.mode === 'text' ? 'text' : 'image',
+      ...(Number.isSafeInteger(model.durationSec) && model.durationSec > 0 ? { durationsSec: [model.durationSec] } : {}),
+      aspectRatios: ['16:9'],
+    }];
+  });
+  return models.length ? { source: 'live', observedAt, models } : null;
+}
+
 export function resolveVideoModel(key, models, mode = 'image') {
   const exact = String(key || '').trim();
   if (!EXACT_KEY.test(exact)) throw new Error('Select an exact Flow model before queueing.');

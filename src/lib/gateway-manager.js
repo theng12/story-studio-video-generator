@@ -36,7 +36,7 @@ export function observedQuote(raw, account, preview, maxAgeSeconds = 90) {
   return { provider: raw.provider, accountId: raw.accountId, payloadSha256: raw.payloadSha256,
     value: raw.value, unit: raw.unit, source: raw.source, observedAt: raw.observedAt };
 }
-export function workerObservation(settings, { queue, claim, paused, control, nextRunAt, cooldownUntil }, account = null) {
+export function workerObservation(settings, { queue, claim, paused, control, nextRunAt, cooldownUntil, inventory = null }, account = null) {
   const busy = queue.some((item) => item.status === 'running');
   const held = Boolean(claim) || queue.some((item) => item.status === 'ambiguous' || (item.gatewayJobId && !item.gatewaySettled));
   const state = {
@@ -48,5 +48,7 @@ export function workerObservation(settings, { queue, claim, paused, control, nex
     pacing: { minSeconds: settings.humanDelayMinSec, maxSeconds: settings.humanDelayMaxSec },
     source: account?.source || 'extension.video', observedAt: account?.observedAt || new Date(Date.now()).toISOString(),
   };
-  return { ...(account ? { account: { ...account, ...state } } : {}), telemetry: { state } };
+  // The captured Flow listing travels with the heartbeat and the claim, so Gateway serves the
+  // models this worker can actually run instead of a copied catalogue.
+  return { ...(account ? { account: { ...account, ...state } } : {}), telemetry: { state, ...(inventory ? { inventory } : {}) } };
 }

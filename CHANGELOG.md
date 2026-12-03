@@ -6,6 +6,7 @@
 - The panel and Settings now show three states that never read the same: **Not configured**, **Saved, not verified**, and **Verified and claiming**. A verification covers the exact address, worker id and token it was made with; editing any of them drops back to "saved".
 - The token field has Show and Copy actions, matching Gateway's own worker row, which stays readable.
 - Settings is one layout across all three generator extensions: Appearance, then Gateway Studio, then Mode, with the Flow request ids last.
+- The heartbeat and every claim now carry the captured Flow model listing (id, label, modalities, lengths, ratios, reference limit), so Gateway can offer the models this worker can actually run instead of a copied catalogue. Only a real capture travels; a fallback list is never reported as live.
 
 ## 1.3.32 — 2026-11-25
 - The panel now says why no video work is being claimed when Gateway has its dispatch switch off. The worker used to go quiet with nothing written anywhere — the reason existed only as Gateway's own applied control, which the panel never showed. It now writes one line when dispatch goes off and one when it comes back, keeps that state across a restart so it is not repeated every tick, and the panel shows it while the queue is empty.
