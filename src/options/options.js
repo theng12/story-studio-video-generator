@@ -5,6 +5,8 @@ import {
   getGatewayToken,
   saveGatewayToken,
 } from '../lib/config.js';
+import { gatewayBinding } from '../lib/gateway-client.js';
+import { gatewayConnectionState } from '../lib/gateway-worker.js';
 import { initTheme, setTheme } from '../lib/theme.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +26,7 @@ const RPC_FIELDS = {
 
 let autoSaveTimer = null;
 let savedTimer = null;
+let gatewayVerified = null;
 
 function showStatus(message, kind = '') {
   const status = $('status');
@@ -33,8 +36,35 @@ function showStatus(message, kind = '') {
   if (kind === 'ok') {
     savedTimer = setTimeout(() => {
       status.textContent = '';
-    }, 2500);
+    }, 4000);
   }
+}
+
+function fields() {
+  return {
+    baseUrl: $('gatewayUrl').value.trim(),
+    workerId: $('gatewayWorkerId').value.trim(),
+    token: $('gatewayToken').value.trim(),
+  };
+}
+
+// The three states the person can tell apart: not configured, saved (not proven), verified.
+async function refreshGatewayState() {
+  const input = fields();
+  let fingerprint = '';
+  if (input.baseUrl && input.workerId && input.token) {
+    fingerprint = await gatewayBinding({
+      gatewayUrl: input.baseUrl, gatewayWorkerId: input.workerId, gatewayToken: input.token,
+    }).catch(() => '');
+  }
+  const state = gatewayConnectionState({ ...input, verified: gatewayVerified, fingerprint });
+  const el = $('gatewayState');
+  el.textContent = state.text;
+  el.dataset.state = state.key;
+}
+
+async function loadGatewayVerified() {
+  gatewayVerified = (await chrome.storage.local.get('gatewayVerified')).gatewayVerified || null;
 }
 
 async function save() {
@@ -56,14 +86,29 @@ async function save() {
       saveGatewayToken($('gatewayToken').value),
     ]);
     await chrome.runtime.sendMessage({ type: 'gatewayModeChanged' }).catch(() => {});
+    await refreshGatewayState();
     showStatus('✓ Saved', 'ok');
   } catch (error) {
     showStatus(`Couldn’t save: ${error.message}`, 'failed');
   }
 }
 
-function refreshMode() {
-  $('gatewaySection').hidden = $('mode').value !== 'gateway';
+async function testConnection() {
+  showStatus('Testing Gateway Studio…');
+  await save();
+  try {
+    const health = await chrome.runtime.sendMessage({ type: 'gatewayTest' });
+    if (!health?.ok) throw new Error('Gateway Studio is unreachable.');
+    // The token's authenticated identity wins over anything typed, so the two cannot disagree.
+    const settings = await getSettings();
+    $('gatewayWorkerId').value = settings.gatewayWorkerId || health.workerId || '';
+    await loadGatewayVerified();
+    await refreshGatewayState();
+    showStatus(`✓ Connected — worker ${health.workerId} can claim work.`, 'ok');
+  } catch (error) {
+    await refreshGatewayState();
+    showStatus(error.message, 'failed');
+  }
 }
 
 // Flow lives at a fixed address, and its origin permission is already declared.
@@ -81,10 +126,12 @@ function scheduleSave() {
 
 async function load() {
   await initTheme();
-  const [settings, gatewayToken] = await Promise.all([
+  const [settings, gatewayToken, stored] = await Promise.all([
     getSettings(),
     getGatewayToken(),
+    chrome.storage.local.get('gatewayVerified'),
   ]);
+  gatewayVerified = stored.gatewayVerified || null;
   for (const field of FIELDS) {
     const element = $(field);
     if (element.type === 'checkbox') element.checked = settings[field] === true;
@@ -97,16 +144,34 @@ async function load() {
 
   $('theme').addEventListener('change', () => setTheme($('theme').value));
   $('save').addEventListener('click', save);
+  $('testGateway').addEventListener('click', testConnection);
+  $('toggleToken').addEventListener('click', () => {
+    const token = $('gatewayToken');
+    token.type = token.type === 'password' ? 'text' : 'password';
+    $('toggleToken').textContent = token.type === 'password' ? 'Show token' : 'Hide token';
+  });
+  $('copyToken').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('gatewayToken').value);
+      showStatus('Token copied', 'ok');
+    } catch {
+      $('gatewayToken').type = 'text';
+      $('toggleToken').textContent = 'Hide token';
+      showStatus('Select the token and copy it.', 'failed');
+    }
+  });
   $('mode').addEventListener('change', () => {
-    refreshMode();
     if ($('mode').value !== 'gateway') requestFlowAccess();
   });
-  refreshMode();
 
   for (const id of FIELDS) {
     const element = $(id);
     element.addEventListener(element.tagName === 'SELECT' ? 'change' : 'input', scheduleSave);
   }
+  for (const id of ['gatewayUrl', 'gatewayWorkerId', 'gatewayToken']) {
+    $(id).addEventListener('input', refreshGatewayState);
+  }
+  await refreshGatewayState();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

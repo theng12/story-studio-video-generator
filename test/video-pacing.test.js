@@ -43,7 +43,7 @@ test('root settings load and save the same mode and gateway fields', async () =>
       if (!nodes.has(id)) {
         let value = '';
         nodes.set(id, { get value() { return value; }, set value(next) { value = String(next); },
-          type: checkboxes.has(id) ? 'checkbox' : 'text', checked: false, tagName: 'INPUT', style: {}, addEventListener() {} });
+          type: checkboxes.has(id) ? 'checkbox' : 'text', checked: false, tagName: 'INPUT', style: {}, dataset: {}, addEventListener() {} });
       }
       return nodes.get(id);
     } };
@@ -51,6 +51,8 @@ test('root settings load and save the same mode and gateway fields', async () =>
       .replace(/^import[\s\S]*?from ['"][^'"]+['"];\n/gm, '');
     const sandbox = { document, DEFAULTS, getSettings, saveSettings, initTheme: async () => {},
       getGatewayToken: async () => '',
+      gatewayBinding: async () => 'fixture-fingerprint',
+      gatewayConnectionState: () => ({ key: 'saved', text: '' }),
       saveGatewayToken: async () => {},
       setTimeout: () => 0, clearTimeout() {}, URL,
       chrome: { permissions: { contains: async () => true }, storage: { local: { get: async () => ({}) } },

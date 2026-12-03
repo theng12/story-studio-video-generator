@@ -202,6 +202,11 @@ async function connectGateway() {
   }
   if (settings.gatewayWorkerId !== health.workerId) await saveSettings({ gatewayWorkerId: health.workerId });
   const connected = { ...settings, gatewayWorkerId: health.workerId };
+  // A successful health read is the only thing that makes the connection "verified"; the
+  // fingerprint ties it to these exact three values, so any edit drops the panel back honestly.
+  await chrome.storage.local.set({
+    gatewayVerified: { fingerprint: await gatewayBinding(connected), workerId: health.workerId, kind: 'video', at: Date.now() },
+  });
   await applyBoundGatewayControl(health.control, connected);
   return { settings: await gatewaySettings(), health };
 }

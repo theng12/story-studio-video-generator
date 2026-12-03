@@ -21,6 +21,19 @@ export function claimMarkerIsStale(marker, leaseSeconds, now = Date.now()) {
 }
 
 export const GATEWAY_KINDS = Object.freeze(['video']);
+
+// The one place the panel and Settings agree on what the saved connection is.
+// `verified` is stamped by the worker only after a real health read, and carries a fingerprint of
+// the exact address + worker id + token, so editing any of them drops back to "not verified".
+export function gatewayConnectionState({ baseUrl, workerId, token, verified, fingerprint }) {
+  if (!String(baseUrl || '').trim() || !String(workerId || '').trim() || !String(token || '').trim()) {
+    return { key: 'unconfigured', text: 'Not configured — fill in the address, worker id and token.' };
+  }
+  if (verified && fingerprint && verified.fingerprint === fingerprint) {
+    return { key: 'verified', text: 'Verified and claiming — Gateway answered with this worker.' };
+  }
+  return { key: 'saved', text: 'Saved, not verified — press Test connection.' };
+}
 const JOB_FIELDS = new Set(['jobId', 'kind', 'prompt', 'videoMode', 'modelKey', 'modelLabel', 'durationSec', 'resolution', 'aspectRatio', 'referenceImages', 'flowProjectId']);
 
 export function createGatewayWorkerId() {

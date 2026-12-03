@@ -10,6 +10,8 @@
 .settings-page .settings-section input,
 .settings-page .settings-section select { min-height: 38px; margin-top: 5px; border-radius: 8px; font-size: 14px; }
 .settings-page .settings-section .row { margin-top: 12px; }
+.settings-page .settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.settings-page .settings-actions button { width: auto; min-height: 34px; padding: 0 12px; font-size: 13px; }
 .settings-page .hint { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .settings-page .settings-footer { display: block; margin-top: 16px; }
 .settings-page .settings-footer #status { display: block; min-height: 18px; margin: 0 0 8px; text-align: center; }

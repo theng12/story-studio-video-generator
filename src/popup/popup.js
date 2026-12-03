@@ -1,4 +1,6 @@
 import { getSettings, saveSettings, getGatewayToken, saveGatewayToken } from '../lib/config.js';
+import { gatewayBinding } from '../lib/gateway-client.js';
+import { gatewayConnectionState } from '../lib/gateway-worker.js';
 import { initTheme } from '../lib/theme.js';
 import { FALLBACK_VIDEO_MODELS, defaultVideoModel, modelsForMode } from '../lib/video-models.js';
 import { ambiguityRetryCopy } from '../lib/video-panel.js';
@@ -79,19 +81,34 @@ function isGatewayMode() {
 
 let standalonePrompts = [];
 let gatewayRelay = { machineId: '', readiness: null };
+let gatewayVerified = null;
+let gatewayFingerprint = '';
+
+async function refreshGatewayFingerprint() {
+  try {
+    gatewayFingerprint = await gatewayBinding({
+      gatewayUrl: settings.gatewayUrl, gatewayWorkerId: settings.gatewayWorkerId, gatewayToken,
+    });
+  } catch {
+    gatewayFingerprint = '';
+  }
+}
 
 function renderGatewayRelayState() {
   const el = $('gatewayRelayState');
   if (!el || !settings) return;
-  const connected = !!(settings.gatewayUrl && gatewayToken && settings.gatewayWorkerId);
+  const state = gatewayConnectionState({
+    baseUrl: settings.gatewayUrl, workerId: settings.gatewayWorkerId, token: gatewayToken,
+    verified: gatewayVerified, fingerprint: gatewayFingerprint,
+  });
   const relayOwned = !!gatewayRelay.machineId;
-  const blocked = connected && gatewayRelay.readiness && gatewayRelay.readiness.ready === false;
-  el.textContent = connected
-    ? blocked
-      ? `Connected through Relay · ${gatewayRelay.readiness.reason || 'Flow is not ready'}`
-      : relayOwned ? `Connected through Relay · ${gatewayRelay.machineId}` : 'Connected'
-    : (gatewayRelay.readiness && gatewayRelay.readiness.ready === false && gatewayRelay.readiness.reason) || 'Not connected';
-  el.className = connected && !blocked ? 'small ok' : 'muted small';
+  const blocked = state.key === 'verified' && gatewayRelay.readiness && gatewayRelay.readiness.ready === false;
+  el.textContent = blocked
+    ? `${state.text} · Flow is not ready: ${gatewayRelay.readiness.reason || 'unknown'}`
+    : state.key === 'verified' && relayOwned
+      ? `${state.text} · Connected through Relay · ${gatewayRelay.machineId}`
+      : state.text;
+  el.className = state.key === 'verified' && !blocked ? 'small ok' : 'muted small';
   // Relay owns the connection in its browsers; the fields stay visible but read-only.
   for (const id of ['gatewayUrl', 'gatewayToken']) {
     const input = $(id);
@@ -100,8 +117,16 @@ function renderGatewayRelayState() {
 }
 
 async function loadGatewayRelayState() {
-  const stored = await chrome.storage.local.get(['gatewayRelayMachineId', 'gatewayReadiness']);
+  const stored = await chrome.storage.local.get(['gatewayRelayMachineId', 'gatewayReadiness', 'gatewayVerified']);
   gatewayRelay = { machineId: stored.gatewayRelayMachineId || '', readiness: stored.gatewayReadiness || null };
+  gatewayVerified = stored.gatewayVerified || null;
+  try {
+    gatewayFingerprint = await gatewayBinding({
+      gatewayUrl: settings.gatewayUrl, gatewayWorkerId: settings.gatewayWorkerId, gatewayToken,
+    });
+  } catch {
+    gatewayFingerprint = '';
+  }
   renderGatewayRelayState();
 }
 
@@ -150,6 +175,8 @@ async function saveGatewaySettings() {
   });
   await saveGatewayToken($('gatewayToken').value);
   gatewayToken = await getGatewayToken();
+  // Values just changed, so the old verification no longer describes them.
+  await refreshGatewayFingerprint().catch(() => { gatewayFingerprint = ''; });
   renderGatewaySettings();
 }
 
@@ -159,8 +186,10 @@ async function testGatewayConnection() {
   const result = await chrome.runtime.sendMessage({ type: 'gatewayTest' });
   if (!result?.ok) throw new Error(result?.error || 'Gateway Studio is unreachable.');
   settings = await getSettings();
+  gatewayToken = await getGatewayToken();
+  await loadGatewayRelayState();
   renderGatewaySettings();
-  setStatus('Gateway Studio connected.', 'ok');
+  setStatus(`Gateway Studio connected — worker ${result.workerId} can claim work.`, 'ok');
 }
 
 async function claimGatewayNow() {

@@ -77,6 +77,7 @@ test('Gateway panel preserves authenticated worker id and saving does not claim 
     $: (id) => ({ value: id === 'gatewayUrl' ? 'http://127.0.0.1:8787' : 'fixture-token' }),
     async saveSettings(value) { patch = value; return { gatewayWorkerId: 'authenticated-worker', ...value }; },
     saveGatewayToken: async () => {}, getGatewayToken: async () => 'fixture-token',
+    refreshGatewayFingerprint: async () => {},
     chrome: { runtime: { async sendMessage() { sent++; } } }, renderGatewaySettings() {},
   });
   assert.equal(Object.hasOwn(patch, 'gatewayWorkerId'), false);
@@ -99,6 +100,7 @@ test('Gateway panel refreshes the worker identity after a successful connection 
     settings: { gatewayWorkerId: 'stale-id' }, saveGatewaySettings: async () => {}, setStatus() {},
     chrome: { runtime: { sendMessage: async () => ({ ok: true }) } },
     getSettings: async () => ({ gatewayWorkerId: 'authenticated-worker' }),
+    getGatewayToken: async () => 'fixture-token', loadGatewayRelayState: async () => {},
     renderGatewaySettings() { refreshed = true; },
   };
   await callPanelFunction('testGatewayConnection', sandbox);
@@ -114,6 +116,7 @@ test('Gateway panel starts polling when the user explicitly selects Gateway mode
       runtime: { async sendMessage(message) { events.push(message.type); return { ok: true }; } },
       storage: { local: { async get() { events.push('relayState'); return {}; } } },
     },
+    refreshGatewayFingerprint: async () => {},
     renderWorkingMode() {}, renderVideoMode() {}, renderGatewayRelayState() {}, setStatus() {},
   });
   assert.deepEqual(events, ['saved', 'gatewayModeChanged', 'relayState']);

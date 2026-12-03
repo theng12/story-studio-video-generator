@@ -6,23 +6,6 @@
     <title>Story Studio Video Generator — Settings</title>
     <link rel="stylesheet" href="../popup/popup.css" />
     <link rel="stylesheet" href="options.css" />
-    <style>
-      body { width: 100%; max-width: none; padding: 24px 16px; }
-      .settings-wrap { width: 100%; max-width: 480px; margin: 0 auto; }
-      .settings-wrap > header { margin-bottom: 14px; }
-      .settings-wrap > header h1 { font-size: 16px; }
-      .settings-section { margin-top: 12px; }
-      .settings-section .row { align-items: end; }
-      .settings-section .row label { flex: 1; }
-      .settings-section .row button { flex: none; margin-bottom: 0; }
-      .settings-footer { justify-content: space-between; margin-top: 14px; }
-      .settings-footer .primary { width: auto; min-width: 92px; margin: 0; }
-      .hint { margin: 7px 0 0; color: var(--muted); font-size: 11px; }
-      @media (max-width: 420px) {
-        .settings-section .row { align-items: stretch; flex-direction: column; }
-        .settings-section .row button { width: 100%; }
-      }
-    </style>
     <script src="../lib/theme-preload.js"></script>
   </head>
   <body class="settings-page">
@@ -40,26 +23,35 @@
         </label>
       </section>
 
-      <section class="settings-section">
-        <span class="settings-section-title">Mode</span>
-        <label>Provider
-          <select id="mode">
-            <option value="standalone">Standalone</option>
-            <option value="gateway">Gateway Studio</option>
-          </select>
-        </label>
-      </section>
-
       <section class="settings-section" id="gatewaySection">
         <span class="settings-section-title">Gateway Studio</span>
         <label>Gateway address
           <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8787" />
         </label>
+        <p class="hint">On the same Mac as Gateway Studio KH: http://127.0.0.1:8787. A Gateway on another Mac needs that Mac's https address.</p>
         <label>Worker ID
-          <input id="gatewayWorkerId" maxlength="160" placeholder="Assigned on first claim" />
+          <input id="gatewayWorkerId" maxlength="160" placeholder="From Gateway: Providers → Workers" />
         </label>
+        <p class="hint">Gateway Studio KH → Providers → Workers → Pair a worker. It must be the id that was paired; Test connection replaces it with the one your token belongs to if they differ.</p>
         <label>Worker token
           <input id="gatewayToken" type="password" autocomplete="off" placeholder="Bearer token" />
+        </label>
+        <p class="hint">Shown once when Gateway pairs the worker; Gateway cannot show it again. Kept in this browser only — copy it here whenever you need it.</p>
+        <div class="settings-actions">
+          <button id="testGateway" type="button">Test connection</button>
+          <button id="toggleToken" type="button">Show token</button>
+          <button id="copyToken" type="button">Copy token</button>
+        </div>
+        <p id="gatewayState" class="hint" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-section">
+        <span class="settings-section-title">Mode</span>
+        <label>Working mode
+          <select id="mode">
+            <option value="standalone">Standalone</option>
+            <option value="gateway">Gateway Studio</option>
+          </select>
         </label>
       </section>
 
@@ -75,7 +67,7 @@
         <label>Credits<input id="rpcIdCredits" autocomplete="off" spellcheck="false" maxlength="32" /></label>
       </section>
 
-      <div class="row settings-footer">
+      <div class="settings-footer">
         <span id="status" class="muted small" aria-live="polite"></span>
         <button id="save" class="primary">Save</button>
       </div>

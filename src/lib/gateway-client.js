@@ -66,13 +66,19 @@ async function request(settings, path, { method = 'GET', json, body, timeoutMs =
         cache: 'no-store',
       });
     } catch {
-      throw new Error(`Gateway ${path} failed: ${controller.signal.aborted ? 'timed out' : 'network error'}`);
+      const error = new Error(`Gateway ${path} failed: ${controller.signal.aborted ? 'timed out' : 'network error'}`);
+      error.unreachable = true;
+      throw error;
     }
     if (response.status === 204) {
       if (allowEmpty) return null;
       throw new Error(`Gateway ${path} failed: unexpected empty response`);
     }
-    if (!response.ok) throw new Error(`Gateway ${path} failed: HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(`Gateway ${path} failed: HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
     let text;
     try {
       text = await response.text();
@@ -94,11 +100,29 @@ async function request(settings, path, { method = 'GET', json, body, timeoutMs =
   }
 }
 
+// Gateway's own answer, said in the words a person can act on. Only transport answers are
+// translated; a settings error (bad address, missing token) keeps its own message.
+export function gatewayFailureReason(error) {
+  const status = Number(error?.status);
+  if (status === 401 || status === 403) {
+    return `Token refused (HTTP ${status}) — Gateway does not recognise this token. Copy it again from when the worker was paired, or pair a new worker.`;
+  }
+  if (status === 404) return 'Gateway answered HTTP 404 — browser workers are switched off in Gateway Studio KH (Providers → Workers).';
+  if (status) return `Gateway answered HTTP ${status}; the Gateway window has the reason.`;
+  if (error?.unreachable) return 'Gateway unreachable — network error or timeout. Is Gateway Studio KH running at that address?';
+  return error?.message || 'Gateway connection failed.';
+}
+
 export async function testGateway(settings) {
   const path = '/api/workers/health';
-  const health = await request(settings, path, { timeoutMs: 8000 });
+  let health;
+  try {
+    health = await request(settings, path, { timeoutMs: 8000 });
+  } catch (error) {
+    throw new Error(gatewayFailureReason(error));
+  }
   if (health.ok !== true) throw new Error('Gateway health check failed: not ok.');
-  if (health.kind !== 'video') throw new Error('Gateway health check failed: wrong kind.');
+  if (health.kind !== 'video') throw new Error(`Gateway health check failed: this token belongs to a ${health.kind || 'different'} worker, not a video one.`);
   const workerId = typeof health.workerId === 'string' ? health.workerId.trim() : '';
   if (!workerId) throw new Error('Gateway health check failed: no worker id.');
   if (!Number.isSafeInteger(health.maxResultBytes) || health.maxResultBytes <= 0) {
@@ -109,7 +133,7 @@ export async function testGateway(settings) {
   }
   const configured = String(settings?.gatewayWorkerId || '').trim();
   if (configured && configured !== workerId) {
-    throw new Error('Gateway health check failed: worker id does not match.');
+    throw new Error(`Gateway health check failed: this token belongs to worker “${workerId}”, which does not match the saved id. Test connection from Settings replaces the saved id.`);
   }
   return { ok: true, workerId, kind: health.kind, maxResultBytes: health.maxResultBytes, leaseSeconds: health.leaseSeconds,
     ...Object.fromEntries(['control', 'accountMaxAgeSeconds', 'claimMaxBytes'].filter((key) => Object.hasOwn(health, key)).map((key) => [key, health[key]])) };

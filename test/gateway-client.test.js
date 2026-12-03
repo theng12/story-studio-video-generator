@@ -244,3 +244,18 @@ test('binding is a SHA-256 of the canonical URL, token and worker id', async () 
   await assert.rejects(() => gatewayBinding({ ...SETTINGS, gatewayWorkerId: '' }), /worker id is not set/);
   await assert.rejects(() => gatewayBinding({ ...SETTINGS, gatewayToken: '' }), /token is not set/);
 });
+test('a refused token, a switched-off Gateway and a dead network read differently', async () => {
+  await withFetch(new Response('{}', { status: 401 }), async () => {
+    await assert.rejects(() => testGateway(SETTINGS), /Token refused \(HTTP 401\)/);
+  });
+  await withFetch(new Response('{}', { status: 404 }), async () => {
+    await assert.rejects(() => testGateway(SETTINGS), /browser workers are switched off/);
+  });
+  await withFetch(() => { throw new TypeError('Failed to fetch'); }, async () => {
+    await assert.rejects(() => testGateway(SETTINGS), /unreachable/);
+  });
+  await withFetch(jsonResponse(HEALTH), async () => {
+    const health = await testGateway(SETTINGS);
+    assert.equal(health.workerId, 'worker_1');
+  });
+});

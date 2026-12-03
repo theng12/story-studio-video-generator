@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   claimMarkerIsStale,
   createGatewayWorkerId,
+  gatewayConnectionState,
   gatewayJobToItem,
   isGatewayJobQueued,
   normalizeGatewayJob,
@@ -105,4 +106,16 @@ test('an unsettled claim marker expires on Gateway\'s lease, never on a person',
   // No marker, or no usable time in it: nothing is judged stale here (the caller stamps `at`).
   assert.equal(claimMarkerIsStale(null, lease, now), false);
   assert.equal(claimMarkerIsStale({ claimId: 'legacy' }, lease, now), false);
+});
+
+test('the three connection states never read the same', () => {
+  const saved = { baseUrl: 'http://127.0.0.1:8787', workerId: 'flow-video-1', token: 'ekw_x' };
+  // Nothing typed yet.
+  assert.equal(gatewayConnectionState({ baseUrl: '', workerId: '', token: '' }).key, 'unconfigured');
+  // Typed but never proven: not the same as verified.
+  assert.equal(gatewayConnectionState(saved).key, 'saved');
+  // A verification stamped for other values does not cover these.
+  assert.equal(gatewayConnectionState({ ...saved, verified: { fingerprint: 'other' }, fingerprint: 'mine' }).key, 'saved');
+  // A real health read stamped for exactly these values.
+  assert.equal(gatewayConnectionState({ ...saved, verified: { fingerprint: 'mine' }, fingerprint: 'mine' }).key, 'verified');
 });
